@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+    <title>เกมฟาร์ม V9: แก้ไขปุ่มเริ่มเกม</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            background-color: #f0fff0;
+            margin: 0;
+            padding: 10px;
+        }
+        
+        /* New CSS for Splash Screen */
+        #splashScreen {
+            position: fixed; 
+            top: 60px; 
+            left: 0;
+            width: 100%;
+            height: calc(100% - 60px); 
+            background-color: #f0fff0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 110; 
+            text-align: center;
+        }
+        #splashScreen h2 {
+            font-size: 6vw;
+            color: #4CAF50;
+            margin-bottom: 20px;
+        }
+        #splashScreen p {
+            font-size: 4vw;
+            margin-bottom: 40px;
+        }
+        #startButton {
+            padding: 15px 30px;
+            font-size: 5vw;
+            background-color: #008CBA;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px #0056b3;
+            transition: all 0.1s;
+        }
+        #startButton:active {
+            box-shadow: 0 0 #0056b3;
+            transform: translateY(4px);
+        }
+
+        /* ------------------------------------------- */
+        /* 1. CONTAINER หลักสำหรับแบ่งครึ่งจอ (Desktop)  */
+        /* ------------------------------------------- */
+        #mainGameArea {
+            max-width: 1200px; 
+            width: 95vw;
+            display: none; 
+            align-items: flex-start;
+            gap: 20px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        
+        /* 2. MEDIA QUERY: สำหรับหน้าจอขนาดใหญ่ (Desktop/Tablet ในแนวนอน) */
+        @media (min-width: 800px) {
+            #mainGameArea {
+                display: flex; 
+                flex-direction: row; 
+                height: 85vh; 
+            }
+            
+            /* 2a. ฝั่งซ้าย: Canvas Game */
+            #canvasArea {
+                flex: 1; 
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                height: 100%; 
+            }
+            
+            /* 2b. ฝั่งขวา: Controls, Info, Upgrade */
+            #controlsArea {
+                flex: 1; 
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                overflow-y: auto; 
+                height: 100%;
+                padding: 10px;
+            }
+            
+            #gameCanvas {
+                width: auto; 
+                height: 80%; 
+                max-width: 100%;
+                aspect-ratio: 1 / 1; 
+            }
+            
+            #goal { order: -2; width: 100%; }
+            #info { order: -1; width: 100%; }
+            #controls { order: 1; }
+        }
+
+        /* 3. MEDIA QUERY: สำหรับหน้าจอขนาดเล็ก (Mobile หรือ Tablet ในแนวตั้ง) */
+        @media (max-width: 799px) {
+            #mainGameArea {
+                display: flex;
+                flex-direction: column; 
+            }
+            #canvasArea {
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+            #controlsArea {
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            #gameCanvas {
+                width: 95vw; 
+                height: auto;
+                aspect-ratio: 1 / 1; 
+            }
+            #goal { order: 1; width: 100%; }
+            #info { order: 2; width: 100%; }
+            #controls { order: 3; }
+        }
+        
+        /* ------------------------------------------- */
+        /* UI Elements (ส่วนที่เหลือคล้ายเดิม)         */
+        /* ------------------------------------------- */
+        #gameCanvas {
+            border: 5px solid #8b4513;
+            background-color: #cd853f;
+            cursor: pointer;
+        }
+
+        #goal, #info, #controls {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background-color: #ffffff;
+            box-sizing: border-box;
+        }
+        #goal {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #d32f2f;
+            text-align: center;
+        }
+        #info p { margin: 5px 0; font-size: 0.9em; }
+        
+        #plantButtons {
+            display: flex;
+            flex-wrap: wrap; 
+            gap: 5px; 
+        }
+        
+        button {
+            padding: 8px 1vw;
+            margin: 3px 0;
+            cursor: pointer;
+            font-weight: bold;
+            border: none;
+            border-radius: 4px;
+            flex-grow: 1; 
+            min-width: 80px; 
+            font-size: 0.9em; 
+        }
+        .plant-btn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .upgrade-btn {
+            background-color: #008CBA;
+            color: white;
+            width: 100%;
+            font-size: 1em;
+        }
+        
+        #messageOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: white;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 5vw;
+            text-align: center;
+            z-index: 100;
+        }
+        .game-over-text {
+            font-size: 7vw;
+            color: #ffeb3b;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🌱 เกมฟาร์มท้าทายเวลา! ⌛</h1>
+    
+    <div id="splashScreen">
+        <h2>เกมฟาร์มทำเงินสูงสุด</h2>
+        <p>เป้าหมาย: ทำเงินให้ได้ **มากที่สุด** ใน ⏳ **2 นาที**!</p>
+        <button id="startButton">▶️ เริ่มเกม</button>
+        <p style="font-size: 3vw; color: #666; margin-top: 50px;">*แนะนำให้เล่นบนหน้าจอแนวนอนสำหรับประสบการณ์ที่ดีที่สุด</p>
+    </div>
+
+    <div id="mainGameArea">
+
+        <div id="canvasArea">
+            <div id="goal">
+                เป้าหมาย: 💰 **ทำเงินสูงสุด** ใน ⏳ **<span id="timer">02:00</span>**
+            </div>
+            
+            <canvas id="gameCanvas"></canvas>
+
+            <div id="info">
+                <p>💰 เงิน: <span id="money">100</span></p>
+                <p>🚀 ความเร็วการเติบโตปัจจุบัน: <span id="speedLevel">1</span>x</p>
+                <p>พืชที่เลือก: <span id="currentSeed">ข้าว (10G)</span></p>
+            </div>
+        </div>
+
+        <div id="controlsArea">
+            <div id="controls">
+                <h3>เลือกปลูก:</h3>
+                <div id="plantButtons">
+                    </div>
+                
+                <hr>
+                
+                <h3>อัปเกรด:</h3>
+                <button class="upgrade-btn" id="upgradeSpeed">⚡ อัปเกรดความเร็ว (500G)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="messageOverlay">
+        <div class="game-over-text" id="gameOverMessage"></div>
+        <div style="font-size: 4vw; margin-top: 20px;">กด F5 เพื่อเริ่มใหม่</div>
+    </div>
+
+    <script>
+        // -----------------
+        // ตัวแปรและค่าคงที่
+        // -----------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const moneyDisplay = document.getElementById('money');
+        const speedDisplay = document.getElementById('speedLevel');
+        const currentSeedDisplay = document.getElementById('currentSeed');
+        const timerDisplay = document.getElementById('timer');
+        const plantButtonsContainer = document.getElementById('plantButtons');
+        const btnUpgrade = document.getElementById('upgradeSpeed');
+        const messageOverlay = document.getElementById('messageOverlay');
+        const gameOverMessage = document.getElementById('gameOverMessage');
+        
+        const splashScreen = document.getElementById('splashScreen');
+        const startButton = document.getElementById('startButton');
+        const mainGameArea = document.getElementById('mainGameArea'); 
+
+        const GRID_SIZE = 4;
+        let TILE_SIZE; 
+        const TOTAL_TIME = 120; // 2 นาที
+        
+        const STATE = {
+            EMPTY: 0, PLOWED: 1, SEED: 2, READY: 3   
+        };
+
+        const PLANTS = {
+            RICE: { id: 'RICE', name: "🌾 ข้าว", cost: 10, reward: 50, color: '#f5f5dc', baseTime: 3000 },
+            CORN: { id: 'CORN', name: "🌽 ข้าวโพด", cost: 15, reward: 65, color: '#ffd700', baseTime: 4000 },
+            BERRY: { id: 'BERRY', name: "🍓 เบอร์รี่", cost: 25, reward: 120, color: '#ff69b4', baseTime: 5000 },
+            TOMATO: { id: 'TOMATO', name: "🍅 มะเขือเทศ", cost: 40, reward: 180, color: '#ff4500', baseTime: 7000 },
+            CARROT: { id: 'CARROT', name: "🥕 แครอท", cost: 50, reward: 250, color: '#ffa500', baseTime: 9000 },
+            PUMPKIN: { id: 'PUMPKIN', name: "🎃 ฟักทอง", cost: 75, reward: 350, color: '#ff8c00', baseTime: 12000 },
+            CABBAGE: { id: 'CABBAGE', name: "🥬 กะหล่ำ", cost: 100, reward: 450, color: '#40e0d0', baseTime: 15000 },
+            GOLDEN: { id: 'GOLDEN', name: "✨ พืชทอง", cost: 200, reward: 1000, color: '#ffd700', baseTime: 20000 }
+        };
+
+        let money = 100;
+        let farmGrid = [];
+        let currentSeed = PLANTS.RICE; 
+        let speedLevel = 1;
+        const COST_PLOW = 5;
+        const UPGRADE_COST_BASE = 500;
+        
+        let timeLeft = TOTAL_TIME;
+        let gameRunning = false;
+
+        // -----------------
+        // ฟังก์ชัน Responsive
+        // -----------------
+
+        function resizeCanvas() {
+            const size = canvas.clientWidth; 
+            canvas.width = size;
+            canvas.height = size;
+            TILE_SIZE = canvas.width / GRID_SIZE;
+            drawFarm();
+        }
+
+        // -----------------
+        // ฟังก์ชันเริ่มต้นเกมจริง
+        // -----------------
+
+        function initFarm() {
+            for (let r = 0; r < GRID_SIZE; r++) {
+                farmGrid[r] = [];
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    farmGrid[r][c] = {
+                        state: STATE.EMPTY,
+                        plantType: null,
+                        growTime: 0
+                    };
+                }
+            }
+            createPlantButtons();
+            
+            // เรียก resizeCanvas หลัง initFarm เพื่อให้แน่ใจว่า Canvas มีขนาดถูกต้องก่อนวาด
+            resizeCanvas(); 
+            
+            updateDisplay();
+            startTimer();
+            
+            gameRunning = true;
+        }
+        
+        // **การปรับปรุงที่ 1:** ฟังก์ชัน startGame()
+        function startGame() {
+            splashScreen.style.display = 'none';
+            // **สำคัญ**: ใช้ 'flex' เพื่อให้ Flexbox Layout ของ mainGameArea ทำงาน
+            mainGameArea.style.display = 'flex'; 
+            
+            initFarm(); 
+            // **สำคัญ**: เรียก gameLoop เพื่อเริ่มการวาดภาพและอัปเดตสถานะพืช
+            requestAnimationFrame(gameLoop);
+        }
+
+        function createPlantButtons() {
+            plantButtonsContainer.innerHTML = '';
+            Object.keys(PLANTS).forEach(key => {
+                const plant = PLANTS[key];
+                const button = document.createElement('button');
+                button.className = 'plant-btn';
+                button.textContent = `${plant.name} (${plant.cost}G)`;
+                button.onclick = () => { 
+                    currentSeed = plant; 
+                    updateDisplay(); 
+                };
+                plantButtonsContainer.appendChild(button);
+            });
+        }
+
+        // -----------------
+        // ฟังก์ชันวาดภาพ (ไม่มีการเปลี่ยนแปลง)
+        // -----------------
+        
+        function drawTile(r, c) {
+            const x = c * TILE_SIZE;
+            const y = r * TILE_SIZE;
+            const tile = farmGrid[r][c];
+
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+
+            switch (tile.state) {
+                case STATE.EMPTY:
+                    ctx.fillStyle = '#cd853f';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    break;
+                case STATE.PLOWED:
+                    ctx.fillStyle = '#a0522d';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    break;
+                case STATE.SEED:
+                    const plant = tile.plantType;
+                    ctx.fillStyle = '#a0522d';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    ctx.fillStyle = '#38761d';
+                    ctx.beginPath();
+                    ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, TILE_SIZE / 8, 0, Math.PI * 2); 
+                    ctx.fill();
+                    
+                    ctx.fillStyle = 'white';
+                    ctx.font = `${TILE_SIZE / 10}px Arial`; 
+                    const timeNeeded = plant.baseTime / speedLevel;
+                    const timeRemaining = Math.max(0, timeNeeded - (Date.now() - tile.growTime));
+                    ctx.fillText(`${Math.ceil(timeRemaining / 1000)}s`, x + 5, y + 15);
+                    break;
+                case STATE.READY:
+                    const readyPlant = tile.plantType;
+                    ctx.fillStyle = '#a0522d';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    ctx.fillStyle = readyPlant.color; 
+                    ctx.fillRect(x + TILE_SIZE / 4, y + TILE_SIZE / 4, TILE_SIZE / 2, TILE_SIZE / 2); 
+                    break;
+            }
+        }
+
+        function drawFarm() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    drawTile(r, c);
+                }
+            }
+        }
+
+        // -----------------
+        // ฟังก์ชันจัดการเงิน, เวลา, และ UI (ไม่มีการเปลี่ยนแปลง)
+        // -----------------
+
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = seconds % 60;
+            return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }
+
+        function updateDisplay() {
+            moneyDisplay.textContent = money;
+            speedDisplay.textContent = speedLevel;
+            currentSeedDisplay.textContent = `${currentSeed.name} (${currentSeed.cost}G)`;
+            timerDisplay.textContent = formatTime(timeLeft);
+            
+            const currentUpgradeCost = UPGRADE_COST_BASE * speedLevel;
+            if (speedLevel >= 5) {
+                btnUpgrade.textContent = "⚡ อัปเกรดเต็มแล้ว! (5x)";
+                btnUpgrade.disabled = true;
+            } else {
+                 btnUpgrade.textContent = `⚡ อัปเกรดความเร็ว (${currentUpgradeCost}G)`;
+                 btnUpgrade.disabled = money < currentUpgradeCost;
+            }
+        }
+
+        function startTimer() {
+            const timerInterval = setInterval(() => {
+                if (!gameRunning) {
+                    clearInterval(timerInterval);
+                    return;
+                }
+
+                timeLeft--;
+                updateDisplay();
+
+                if (timeLeft <= 0) {
+                    endGame();
+                    clearInterval(timerInterval);
+                }
+            }, 1000);
+        }
+        
+        function endGame() {
+            gameRunning = false;
+            canvas.removeEventListener('click', handleGameInput);
+            canvas.removeEventListener('touchstart', handleGameInput);
+            
+            gameOverMessage.innerHTML = `🎉 หมดเวลาแล้ว! 🎉<br>ทำเงินได้รวม: **${money}G**<br><br>ครูอ๋าสุดสวย`;
+            
+            messageOverlay.style.display = 'flex';
+        }
+
+        // -----------------
+        // ฟังก์ชันการจัดการ Input (Mouse/Touch) (ไม่มีการเปลี่ยนแปลง)
+        // -----------------
+
+        function handleGameInput(event) {
+            if (!gameRunning) return;
+            
+            event.preventDefault();
+
+            let clientX, clientY;
+
+            if (event.touches) {
+                clientX = event.touches[0].clientX;
+                clientY = event.touches[0].clientY;
+            } else {
+                clientX = event.clientX;
+                clientY = event.clientY;
+            }
+            
+            const mouseX = clientX - canvas.offsetLeft;
+            const mouseY = clientY - canvas.offsetTop;
+
+            const c = Math.floor(mouseX / TILE_SIZE);
+            const r = Math.floor(mouseY / TILE_SIZE);
+
+            if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return; 
+
+            const tile = farmGrid[r][c];
+
+            switch (tile.state) {
+                case STATE.EMPTY:
+                    if (money >= COST_PLOW) {
+                        money -= COST_PLOW;
+                        tile.state = STATE.PLOWED;
+                    } else {
+                        alert(`เงินไม่พอไถพรวน! ต้องมี ${COST_PLOW}G`);
+                    }
+                    break;
+                case STATE.PLOWED:
+                    if (money >= currentSeed.cost) {
+                        money -= currentSeed.cost;
+                        tile.state = STATE.SEED;
+                        tile.plantType = currentSeed;
+                        tile.growTime = Date.now(); 
+                    } else {
+                        alert(`เงินไม่พอซื้อเมล็ด ${currentSeed.name}! ต้องมี ${currentSeed.cost}G`);
+                    }
+                    break;
+                case STATE.READY:
+                    money += tile.plantType.reward;
+                    tile.state = STATE.EMPTY; 
+                    tile.plantType = null;
+                    tile.growTime = 0;
+                    break;
+                case STATE.SEED:
+                    break;
+            }
+
+            updateDisplay();
+            drawFarm();
+        }
+        
+        function upgradeSpeed() {
+            if (!gameRunning) return;
+
+            const cost = UPGRADE_COST_BASE * speedLevel;
+            if (money >= cost && speedLevel < 5) {
+                money -= cost;
+                speedLevel++;
+            } else if (speedLevel >= 5) {
+                alert("ความเร็วการเติบโตถึงระดับสูงสุดแล้ว!");
+            } else {
+                alert(`เงินไม่พออัปเกรด! ต้องมี ${cost}G`);
+            }
+            updateDisplay();
+        }
+        
+        // -----------------
+        // Game Loop
+        // -----------------
+
+        function gameLoop() {
+            if (gameRunning) {
+                const currentTime = Date.now();
+                let hasUpdate = false;
+
+                for (let r = 0; r < GRID_SIZE; r++) {
+                    for (let c = 0; c < GRID_SIZE; c++) {
+                        const tile = farmGrid[r][c];
+
+                        if (tile.state === STATE.SEED) {
+                            const plant = tile.plantType;
+                            const timeNeeded = plant.baseTime / speedLevel; 
+
+                            if (currentTime - tile.growTime >= timeNeeded) {
+                                tile.state = STATE.READY; 
+                                hasUpdate = true;
+                            }
+                        }
+                    }
+                }
+
+                if (hasUpdate) {
+                    drawFarm(); 
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // -----------------
+        // Event Listeners และ Initialization
+        // -----------------
+        
+        // **การปรับปรุงที่ 2**: เชื่อมต่อปุ่ม "เริ่มเกม" กับฟังก์ชัน startGame
+        startButton.addEventListener('click', startGame);
+
+        window.addEventListener('resize', resizeCanvas); 
+        btnUpgrade.addEventListener('click', upgradeSpeed);
+        
+        // ผูก Input Handler เข้ากับ Canvas
+        canvas.addEventListener('click', handleGameInput);
+        canvas.addEventListener('touchstart', handleGameInput);
+        
+        // เรียก resizeCanvas หนึ่งครั้งที่จุดเริ่มต้น เพื่อเตรียมค่า TILE_SIZE
+        resizeCanvas(); 
+    </script>
+
+</body>
+</html>
